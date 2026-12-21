@@ -2,6 +2,7 @@ package app.myproxy.ui
 
 import app.myproxy.bridge.BridgeClient
 import app.myproxy.data.FlowRepository
+import app.myproxy.data.PinnedHostStore
 import app.myproxy.model.ConnectionState
 import app.myproxy.runtime.ProxyRuntimeStatus
 import kotlinx.coroutines.CoroutineScope
@@ -17,11 +18,14 @@ class TrafficStateHolder(
     private val bridgeClient: BridgeClient,
     private val proxyStatus: StateFlow<ProxyRuntimeStatus>,
     scope: CoroutineScope,
+    private val pinnedHostStore: PinnedHostStore = PinnedHostStore(),
 ) {
     private val filter = MutableStateFlow("")
     private val selectedId = MutableStateFlow<String?>(null)
     private val detailTab = MutableStateFlow(0)
-    private val pinnedHost = MutableStateFlow<String?>(null)
+    private val selectedHost = MutableStateFlow<String?>(null)
+    private val pinnedHosts = MutableStateFlow(pinnedHostStore.load())
+    private val domainQuery = MutableStateFlow("")
 
     private val baseState = combine(
         repository.flows,
@@ -48,13 +52,20 @@ class TrafficStateHolder(
         )
     }
 
-    val uiState: StateFlow<TrafficUiState> = combine(baseState, proxyStatus, pinnedHost) { state, proxy, pinned ->
+    private val hostSelection = combine(selectedHost, pinnedHosts, domainQuery) { selected, pinned, query ->
+        HostSelection(selected, pinned, query)
+    }
+
+    val uiState: StateFlow<TrafficUiState> = combine(baseState, proxyStatus, hostSelection) { state, proxy, hosts ->
         val visible = state.flows.filter { flow ->
-            flow.matches(state.filter) && (pinned == null || flow.host.equals(pinned, ignoreCase = true))
+            flow.matches(state.filter) &&
+                (hosts.selected == null || flow.host.equals(hosts.selected, ignoreCase = true))
         }
         state.copy(
             proxyMessage = proxy.message,
-            pinnedHost = pinned,
+            selectedHost = hosts.selected,
+            pinnedHosts = hosts.pinned,
+            domainQuery = hosts.query,
             visibleFlows = visible,
         )
     }.stateIn(
@@ -89,12 +100,35 @@ class TrafficStateHolder(
         detailTab.value = tab
     }
 
-    fun onPinHost(host: String?) {
-        val pinned = host?.takeIf { it.isNotBlank() }
-        pinnedHost.value = pinned
-        val selected = repository.flows.value.firstOrNull { it.id == selectedId.value }
-        if (pinned != null && selected != null && !selected.host.equals(pinned, ignoreCase = true)) {
+    fun onSelectHost(host: String?) {
+        val selected = host?.takeIf { it.isNotBlank() }
+        selectedHost.value = selected
+        val current = repository.flows.value.firstOrNull { it.id == selectedId.value }
+        if (selected != null && current != null && !current.host.equals(selected, ignoreCase = true)) {
             selectedId.value = null
         }
     }
+
+    fun onDomainQueryChange(value: String) {
+        domainQuery.value = value
+    }
+
+    fun onTogglePin(host: String) {
+        val trimmed = host.trim()
+        if (trimmed.isEmpty()) return
+        val current = pinnedHosts.value
+        val next = if (current.any { it.equals(trimmed, ignoreCase = true) }) {
+            current.filterNot { it.equals(trimmed, ignoreCase = true) }
+        } else {
+            current + trimmed
+        }
+        pinnedHosts.value = next
+        pinnedHostStore.save(next)
+    }
 }
+
+private data class HostSelection(
+    val selected: String?,
+    val pinned: List<String>,
+    val query: String,
+)

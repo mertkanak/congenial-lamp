@@ -48,7 +48,9 @@ fun TrafficScreen(
     onOpenMapLocal: () -> Unit,
     onMapLocal: (String) -> Unit,
     onDetailTab: (Int) -> Unit,
-    onPinHost: (String?) -> Unit,
+    onSelectHost: (String?) -> Unit,
+    onTogglePin: (String) -> Unit,
+    onDomainQueryChange: (String) -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(MyProxyColors.bg)) {
         Toolbar(state, onFilterChange, onClear, onOpenMapLocal)
@@ -56,20 +58,23 @@ fun TrafficScreen(
         Row(Modifier.weight(1f).fillMaxWidth()) {
             DomainSidebar(
                 state = state,
-                onPinHost = onPinHost,
-                modifier = Modifier.width(220.dp).fillMaxHeight(),
+                onSelectHost = onSelectHost,
+                onTogglePin = onTogglePin,
+                onDomainQueryChange = onDomainQueryChange,
+                modifier = Modifier.width(240.dp).fillMaxHeight(),
             )
             VerticalDivider(color = MyProxyColors.line)
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 FlowTable(
                     flows = state.visibleFlows,
                     selectedId = state.selectedId,
-                    pinnedHost = state.pinnedHost,
+                    pinnedHosts = state.pinnedHosts,
                     emptyTitle = emptyTitle(state),
                     emptyHint = emptyHint(state),
                     onSelect = onSelect,
                     onMapLocal = onMapLocal,
-                    onPinHost = onPinHost,
+                    onSelectHost = onSelectHost,
+                    onTogglePin = onTogglePin,
                     modifier = Modifier.weight(0.34f).fillMaxWidth(),
                 )
                 HorizontalDivider(color = MyProxyColors.line)
@@ -131,7 +136,12 @@ private fun StatusPill(connection: ConnectionState) {
 }
 
 @Composable
-private fun SearchField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun SearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "Filter host, path, method, status",
+) {
     val textStyle = TextStyle(
         color = MyProxyColors.text,
         fontSize = 13.sp,
@@ -155,7 +165,7 @@ private fun SearchField(value: String, onValueChange: (String) -> Unit, modifier
             ) {
                 if (value.isEmpty()) {
                     Text(
-                        "Filter host, path, method, status",
+                        placeholder,
                         color = MyProxyColors.muted,
                         style = textStyle.copy(color = MyProxyColors.muted),
                     )
@@ -186,32 +196,70 @@ private fun ToolbarButton(label: String, onClick: () -> Unit, emphasis: Boolean 
 @Composable
 private fun DomainSidebar(
     state: TrafficUiState,
-    onPinHost: (String?) -> Unit,
+    onSelectHost: (String?) -> Unit,
+    onTogglePin: (String) -> Unit,
+    onDomainQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val query = state.domainQuery.trim()
+    val counts = state.hosts.associate { it.host.lowercase() to it.count }
+    val pinned = state.pinnedHosts.filter { query.isEmpty() || it.contains(query, ignoreCase = true) }
+    val others = state.hosts.filter { host ->
+        state.pinnedHosts.none { it.equals(host.host, ignoreCase = true) } &&
+            (query.isEmpty() || host.host.contains(query, ignoreCase = true))
+    }
     Column(modifier.background(MyProxyColors.panel)) {
         Text(
             "DOMAINS",
             color = MyProxyColors.muted,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 6.dp),
+        )
+        SearchField(
+            value = state.domainQuery,
+            onValueChange = onDomainQueryChange,
+            placeholder = "Find a domain",
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
         )
         LazyColumn(Modifier.fillMaxSize()) {
             item {
                 DomainRow(
                     label = "All Requests",
                     count = state.flows.size,
-                    selected = state.pinnedHost == null,
-                    onClick = { onPinHost(null) },
+                    selected = state.selectedHost == null,
+                    pinned = false,
+                    showPin = false,
+                    onClick = { onSelectHost(null) },
+                    onTogglePin = {},
                 )
             }
-            items(state.hosts, key = { it.host }) { host ->
+            if (pinned.isNotEmpty()) {
+                item { SidebarLabel("PINNED") }
+                items(pinned, key = { "pin-$it" }) { host ->
+                    DomainRow(
+                        label = host,
+                        count = counts[host.lowercase()] ?: 0,
+                        selected = state.selectedHost.equals(host, ignoreCase = true),
+                        pinned = true,
+                        showPin = true,
+                        onClick = { onSelectHost(host) },
+                        onTogglePin = { onTogglePin(host) },
+                    )
+                }
+            }
+            if (others.isNotEmpty()) {
+                item { SidebarLabel("ALL DOMAINS") }
+            }
+            items(others, key = { it.host }) { host ->
                 DomainRow(
                     label = host.host,
                     count = host.count,
-                    selected = state.pinnedHost.equals(host.host, ignoreCase = true),
-                    onClick = { onPinHost(host.host) },
+                    selected = state.selectedHost.equals(host.host, ignoreCase = true),
+                    pinned = false,
+                    showPin = true,
+                    onClick = { onSelectHost(host.host) },
+                    onTogglePin = { onTogglePin(host.host) },
                 )
             }
         }
@@ -219,13 +267,32 @@ private fun DomainSidebar(
 }
 
 @Composable
-private fun DomainRow(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+private fun SidebarLabel(text: String) {
+    Text(
+        text,
+        color = MyProxyColors.muted,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+private fun DomainRow(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    pinned: Boolean,
+    showPin: Boolean,
+    onClick: () -> Unit,
+    onTogglePin: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(if (selected) MyProxyColors.accentDim else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -237,6 +304,16 @@ private fun DomainRow(label: String, count: Int, selected: Boolean, onClick: () 
             overflow = TextOverflow.Ellipsis,
         )
         Text(count.toString(), color = MyProxyColors.muted, fontSize = 11.sp, fontFamily = Mono)
+        if (showPin) {
+            Text(
+                if (pinned) "Unpin" else "Pin",
+                color = if (pinned) MyProxyColors.accent else MyProxyColors.muted,
+                fontSize = 11.sp,
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .clickable(onClick = onTogglePin),
+            )
+        }
     }
 }
 
@@ -244,12 +321,13 @@ private fun DomainRow(label: String, count: Int, selected: Boolean, onClick: () 
 private fun FlowTable(
     flows: List<HttpFlowItem>,
     selectedId: String?,
-    pinnedHost: String?,
+    pinnedHosts: List<String>,
     emptyTitle: String,
     emptyHint: String,
     onSelect: (String) -> Unit,
     onMapLocal: (String) -> Unit,
-    onPinHost: (String?) -> Unit,
+    onSelectHost: (String?) -> Unit,
+    onTogglePin: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.background(MyProxyColors.bg)) {
@@ -287,10 +365,15 @@ private fun FlowTable(
                                     },
                                 )
                                 if (flow.host.isNotBlank()) {
-                                    val pinned = pinnedHost.equals(flow.host, ignoreCase = true)
+                                    val pinned = pinnedHosts.any { it.equals(flow.host, ignoreCase = true) }
                                     add(
                                         ContextMenuItem(if (pinned) "Unpin host" else "Pin host") {
-                                            onPinHost(if (pinned) null else flow.host)
+                                            onTogglePin(flow.host)
+                                        },
+                                    )
+                                    add(
+                                        ContextMenuItem("Show only this host") {
+                                            onSelectHost(flow.host)
                                         },
                                     )
                                 }
@@ -368,7 +451,7 @@ private fun StatusBar(state: TrafficUiState) {
     ) {
         Text("${state.visibleFlows.size} shown", color = MyProxyColors.muted, fontSize = 12.sp)
         Text("${state.flows.size} captured", color = MyProxyColors.muted, fontSize = 12.sp)
-        state.pinnedHost?.let { Text("Pinned $it", color = MyProxyColors.accent, fontSize = 12.sp) }
+        state.selectedHost?.let { Text("Showing $it", color = MyProxyColors.accent, fontSize = 12.sp) }
         Text(state.proxyMessage, color = MyProxyColors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -385,13 +468,13 @@ private fun statusColor(flow: HttpFlowItem): Color = when {
 private fun emptyTitle(state: TrafficUiState): String = when {
     state.flows.isEmpty() && state.connection != ConnectionState.Connected -> "Waiting for traffic"
     state.flows.isEmpty() -> "No requests yet"
-    state.pinnedHost != null -> "No requests for ${state.pinnedHost}"
+    state.selectedHost != null -> "No requests for ${state.selectedHost}"
     else -> "No matches"
 }
 
 private fun emptyHint(state: TrafficUiState): String = when {
     state.flows.isEmpty() && state.connection != ConnectionState.Connected -> state.proxyMessage
     state.flows.isEmpty() -> "Open Safari, or point the Android emulator at 10.0.2.2:8080."
-    state.pinnedHost != null -> "Choose All hosts to see the rest of the capture."
+    state.selectedHost != null -> "Choose All Requests to see the rest of the capture."
     else -> "Try a shorter host, path, or status."
 }

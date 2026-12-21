@@ -59,7 +59,9 @@ fun main() = application {
                         screen = Screen.MapLocal
                     },
                     onDetailTab = traffic::onDetailTab,
-                    onPinHost = traffic::onPinHost,
+                    onSelectHost = traffic::onSelectHost,
+                    onTogglePin = traffic::onTogglePin,
+                    onDomainQueryChange = traffic::onDomainQueryChange,
                     onMapLocal = { id ->
                         val flow = trafficState.flows.firstOrNull { it.id == id }
                         if (flow != null && mapLocal.createFromFlow(flow) != null) {

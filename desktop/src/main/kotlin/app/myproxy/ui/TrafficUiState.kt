@@ -11,8 +11,10 @@ data class TrafficUiState(
     val selectedId: String? = null,
     val detailTab: Int = 0,
     val proxyMessage: String = "Starting proxy…",
-    val pinnedHost: String? = null,
+    val selectedHost: String? = null,
+    val pinnedHosts: List<String> = emptyList(),
     val hosts: List<HostCount> = emptyList(),
+    val domainQuery: String = "",
 ) {
     val selected: HttpFlowItem?
         get() = flows.firstOrNull { it.id == selectedId }
