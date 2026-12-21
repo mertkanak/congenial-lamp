@@ -1,0 +1,15 @@
+package app.myproxy.ui
+
+import app.myproxy.model.ConnectionState
+import app.myproxy.model.HttpFlowItem
+
+data class TrafficUiState(
+    val connection: ConnectionState = ConnectionState.Disconnected,
+    val filter: String = "",
+    val flows: List<HttpFlowItem> = emptyList(),
+    val visibleFlows: List<HttpFlowItem> = emptyList(),
+    val selectedId: String? = null,
+) {
+    val selected: HttpFlowItem?
+        get() = flows.firstOrNull { it.id == selectedId }
+}
