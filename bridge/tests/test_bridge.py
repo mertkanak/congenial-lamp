@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 
 import pytest
 from mitmproxy.test import taddons, tflow
@@ -127,6 +128,111 @@ async def _response_and_error_roundtrip():
     assert [item["type"] for item in messages] == ["request", "response", "request", "error"]
     assert messages[0]["flow"]["id"] == messages[1]["flow"]["id"] == ok.id
     assert messages[2]["flow"]["id"] == messages[3]["flow"]["id"] == failed.id
+
+
+def test_map_local_short_circuits_matching_request(tmp_path):
+    body = tmp_path / "local.json"
+    body.write_text('{"mapped":true}', encoding="utf-8")
+    rules = tmp_path / "maplocal.json"
+    rules.write_text(
+        json.dumps(
+            [
+                {
+                    "id": "rule-1",
+                    "enabled": True,
+                    "method": "GET",
+                    "urlPattern": "http://address:22/path",
+                    "status": 201,
+                    "headers": {"Content-Type": "application/json"},
+                    "filePath": str(body),
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    addon = bridge.Bridge(port=0, map_local_path=rules)
+    flow = tflow.tflow()
+    with taddons.context(addon):
+        addon.request(flow)
+
+    assert flow.response is not None
+    assert flow.response.status_code == 201
+    assert flow.response.content == b'{"mapped":true}'
+    assert flow.metadata["mapped"] is True
+    assert bridge.request_message(flow)["mapped"] is True
+
+
+def test_map_local_ignores_disabled_or_other_method(tmp_path):
+    body = tmp_path / "local.json"
+    body.write_text("nope", encoding="utf-8")
+    rules = tmp_path / "maplocal.json"
+    rules.write_text(
+        json.dumps(
+            [
+                {
+                    "id": "off",
+                    "enabled": False,
+                    "urlPattern": "*",
+                    "status": 200,
+                    "headers": {},
+                    "filePath": str(body),
+                },
+                {
+                    "id": "post-only",
+                    "enabled": True,
+                    "method": "POST",
+                    "urlPattern": "*",
+                    "status": 200,
+                    "headers": {},
+                    "filePath": str(body),
+                },
+            ]
+        ),
+        encoding="utf-8",
+    )
+    addon = bridge.Bridge(port=0, map_local_path=rules)
+    flow = tflow.tflow()
+    with taddons.context(addon):
+        addon.request(flow)
+    assert flow.response is None
+    assert flow.metadata.get("mapped") is not True
+
+
+def test_map_local_reloads_when_mtime_changes(tmp_path):
+    body = tmp_path / "local.txt"
+    body.write_text("first", encoding="utf-8")
+    rules = tmp_path / "maplocal.json"
+    rules.write_text("[]", encoding="utf-8")
+    addon = bridge.Bridge(port=0, map_local_path=rules)
+
+    first = tflow.tflow()
+    with taddons.context(addon):
+        addon.request(first)
+    assert first.response is None
+
+    rules.write_text(
+        json.dumps(
+            [
+                {
+                    "id": "later",
+                    "enabled": True,
+                    "urlPattern": "http://address:*/path",
+                    "status": 200,
+                    "headers": {"Content-Type": "text/plain"},
+                    "filePath": str(body),
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    bumped = rules.stat().st_mtime_ns + 1_000_000
+    os.utime(rules, ns=(bumped, bumped))
+    second = tflow.tflow()
+    with taddons.context(addon):
+        addon.request(second)
+    assert second.response is not None
+    assert second.response.content == b"first"
+    assert second.metadata["mapped"] is True
 
 
 async def _wait_for_client(addon: bridge.Bridge) -> None:

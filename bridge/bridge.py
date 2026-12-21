@@ -14,8 +14,10 @@ under ``~/.myproxy``; later milestones reload Map Local rules from that director
 from __future__ import annotations
 
 import asyncio
+import fnmatch
 import json
 import logging
+from pathlib import Path
 from typing import Any
 
 from mitmproxy import http
@@ -25,6 +27,7 @@ logger = logging.getLogger("myproxy.bridge")
 BRIDGE_HOST = "127.0.0.1"
 BRIDGE_PORT = 9999
 BODY_LIMIT = 512 * 1024
+MAP_LOCAL_PATH = Path.home() / ".myproxy" / "maplocal.json"
 
 _TEXT_TYPE_MARKERS = (
     "json",
@@ -152,17 +155,71 @@ def error_message(flow: http.HTTPFlow) -> dict[str, Any]:
     }
 
 
+def load_map_local_rules(path: Path) -> list[dict[str, Any]]:
+    """Read Map Local rules. A missing or invalid file means no rules."""
+    if not path.is_file():
+        return []
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning("Could not read Map Local rules from %s: %s", path, exc)
+        return []
+    if isinstance(payload, dict):
+        payload = payload.get("rules", [])
+    if not isinstance(payload, list):
+        return []
+    rules = []
+    for item in payload:
+        if isinstance(item, dict) and item.get("urlPattern"):
+            rules.append(item)
+    return rules
+
+
+def rule_matches(rule: dict[str, Any], flow: http.HTTPFlow) -> bool:
+    if not rule.get("enabled", True):
+        return False
+    method = rule.get("method")
+    if method and str(method).upper() != flow.request.method.upper():
+        return False
+    pattern = str(rule.get("urlPattern", ""))
+    return fnmatch.fnmatchcase(flow.request.pretty_url, pattern)
+
+
+def mapped_response(rule: dict[str, Any]) -> http.Response:
+    status = int(rule.get("status") or 200)
+    headers = rule.get("headers") or {}
+    if not isinstance(headers, dict):
+        headers = {}
+    file_path = Path(str(rule.get("filePath", ""))).expanduser()
+    try:
+        content = file_path.read_bytes()
+    except OSError as exc:
+        content = f"MyProxy Map Local could not read {file_path}: {exc}".encode("utf-8")
+        status = 502
+        headers = {"Content-Type": "text/plain; charset=utf-8"}
+    normalized = {str(key): str(value) for key, value in headers.items()}
+    return http.Response.make(status, content, normalized)
+
+
 class Bridge:
     """Streams flow events to local TCP clients. Binds only to loopback."""
 
-    def __init__(self, host: str = BRIDGE_HOST, port: int = BRIDGE_PORT) -> None:
+    def __init__(
+        self,
+        host: str = BRIDGE_HOST,
+        port: int = BRIDGE_PORT,
+        map_local_path: Path | None = None,
+    ) -> None:
         if host != BRIDGE_HOST:
             raise ValueError("bridge binds only to 127.0.0.1")
         self.host = host
         self.port = port
+        self.map_local_path = map_local_path or MAP_LOCAL_PATH
         self.bound_port: int | None = None
         self._server: asyncio.AbstractServer | None = None
         self._clients: set[asyncio.StreamWriter] = set()
+        self._rules: list[dict[str, Any]] = []
+        self._rules_stamp: tuple[int, int] | None = None
 
     async def running(self) -> None:
         self._server = await asyncio.start_server(self._handle_client, self.host, self.port)
@@ -185,7 +242,33 @@ class Bridge:
         self._clients.clear()
 
     def request(self, flow: http.HTTPFlow) -> None:
+        self._reload_rules_if_changed()
+        self._apply_map_local(flow)
         self.broadcast(request_message(flow))
+
+    def _reload_rules_if_changed(self) -> None:
+        path = self.map_local_path
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            if self._rules_stamp is not None or self._rules:
+                self._rules = []
+                self._rules_stamp = None
+            return
+        # mtime is the reload signal. Size is included because some filesystems
+        # keep the same timestamp when the UI rewrites the file immediately.
+        stamp = (stat.st_mtime_ns, stat.st_size)
+        if stamp == self._rules_stamp:
+            return
+        self._rules = load_map_local_rules(path)
+        self._rules_stamp = stamp
+
+    def _apply_map_local(self, flow: http.HTTPFlow) -> None:
+        for rule in self._rules:
+            if rule_matches(rule, flow):
+                flow.response = mapped_response(rule)
+                flow.metadata["mapped"] = True
+                return
 
     def response(self, flow: http.HTTPFlow) -> None:
         self.broadcast(response_message(flow))

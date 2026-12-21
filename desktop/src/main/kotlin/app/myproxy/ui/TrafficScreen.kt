@@ -1,5 +1,7 @@
 package app.myproxy.ui
 
+import androidx.compose.foundation.ContextMenuArea
+import androidx.compose.foundation.ContextMenuItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -37,9 +40,11 @@ fun TrafficScreen(
     onFilterChange: (String) -> Unit,
     onClear: () -> Unit,
     onSelect: (String) -> Unit,
+    onOpenMapLocal: () -> Unit,
+    onMapLocal: (String) -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        TopBar(state, onFilterChange, onClear)
+        TopBar(state, onFilterChange, onClear, onOpenMapLocal)
         HorizontalDivider()
         Row(Modifier.fillMaxSize()) {
             FlowList(
@@ -47,6 +52,7 @@ fun TrafficScreen(
                 selectedId = state.selectedId,
                 emptyMessage = emptyMessage(state),
                 onSelect = onSelect,
+                onMapLocal = onMapLocal,
                 modifier = Modifier.weight(0.46f).fillMaxHeight(),
             )
             VerticalDivider()
@@ -63,6 +69,7 @@ private fun TopBar(
     state: TrafficUiState,
     onFilterChange: (String) -> Unit,
     onClear: () -> Unit,
+    onOpenMapLocal: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -78,6 +85,7 @@ private fun TopBar(
             singleLine = true,
             placeholder = { Text("Filter by method, host, path, or status") },
         )
+        OutlinedButton(onClick = onOpenMapLocal) { Text("Map Local") }
         Button(onClick = onClear) { Text("Clear") }
     }
 }
@@ -98,6 +106,7 @@ private fun FlowList(
     selectedId: String?,
     emptyMessage: String,
     onSelect: (String) -> Unit,
+    onMapLocal: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
@@ -117,7 +126,18 @@ private fun FlowList(
         } else {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(flows, key = { it.id }) { flow ->
-                    FlowRow(flow, selected = flow.id == selectedId, onSelect = onSelect)
+                    ContextMenuArea(
+                        items = {
+                            listOf(
+                                ContextMenuItem("Map Local") {
+                                    onSelect(flow.id)
+                                    onMapLocal(flow.id)
+                                },
+                            )
+                        },
+                    ) {
+                        FlowRow(flow, selected = flow.id == selectedId, onSelect = onSelect)
+                    }
                     HorizontalDivider()
                 }
             }
@@ -141,13 +161,17 @@ private fun FlowRow(flow: HttpFlowItem, selected: Boolean, onSelect: (String) ->
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            flow.method.ifBlank { "—" },
-            modifier = Modifier.width(72.dp),
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-        )
+        Column(Modifier.width(72.dp)) {
+            Text(
+                flow.method.ifBlank { "—" },
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+            )
+            if (flow.mapped) {
+                Text("mapped", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+            }
+        }
         Text(
             flow.statusLabel,
             modifier = Modifier.width(64.dp),
