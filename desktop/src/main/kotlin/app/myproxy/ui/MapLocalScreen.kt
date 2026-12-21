@@ -46,7 +46,7 @@ fun MapLocalScreen(
         ) {
             Column {
                 Text("Map Local", color = MyProxyColors.text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-                Text("Answer matching requests from a local file.", color = MyProxyColors.muted, fontSize = 12.sp)
+                Text("Edit the response here. Matching requests get this status, headers, and body.", color = MyProxyColors.muted, fontSize = 12.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallAction("Traffic", onClick = onBack)
@@ -100,7 +100,7 @@ private fun RuleCard(
                 fontSize = 13.sp,
             )
             Text(
-                "${rule.status}  ·  ${rule.filePath}",
+                "Returns ${rule.status}",
                 color = MyProxyColors.muted,
                 fontSize = 12.sp,
             )
@@ -134,7 +134,7 @@ private fun RuleEditor(
         Field("URL pattern", draft.urlPattern) { onDraftChange(draft.copy(urlPattern = it)) }
         Field("Status", draft.status) { onDraftChange(draft.copy(status = it)) }
         Field("Headers, one Name: value per line", draft.headers, singleLine = false) { onDraftChange(draft.copy(headers = it)) }
-        Field("File path", draft.filePath) { onDraftChange(draft.copy(filePath = it)) }
+        Field("Response body", draft.body, singleLine = false, minLines = 10) { onDraftChange(draft.copy(body = it)) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SmallAction("Save", emphasis = true, onClick = onSave)
             SmallAction("Cancel", onClick = onCancel)
@@ -143,13 +143,20 @@ private fun RuleEditor(
 }
 
 @Composable
-private fun Field(label: String, value: String, singleLine: Boolean = true, onValueChange: (String) -> Unit) {
+private fun Field(
+    label: String,
+    value: String,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    onValueChange: (String) -> Unit,
+) {
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
         modifier = Modifier.fillMaxWidth(),
         singleLine = singleLine,
+        minLines = minLines,
     )
 }
 

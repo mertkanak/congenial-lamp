@@ -64,7 +64,8 @@ fun main() = application {
                     onDomainQueryChange = traffic::onDomainQueryChange,
                     onMapLocal = { id ->
                         val flow = trafficState.flows.firstOrNull { it.id == id }
-                        if (flow != null && mapLocal.createFromFlow(flow) != null) {
+                        if (flow != null) {
+                            mapLocal.startFromFlow(flow)
                             screen = Screen.MapLocal
                         }
                     },

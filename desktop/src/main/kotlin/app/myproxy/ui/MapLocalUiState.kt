@@ -9,6 +9,7 @@ data class MapLocalDraft(
     val urlPattern: String = "",
     val status: String = "200",
     val headers: String = "Content-Type: application/json",
+    val body: String = "",
     val filePath: String = "",
 )
 

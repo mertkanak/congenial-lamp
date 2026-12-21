@@ -26,10 +26,17 @@ class MapLocalStateHolder(
     }
 
     fun onAdd() {
-        _uiState.update { it.copy(draft = MapLocalDraft(), notice = null, error = null) }
+        _uiState.update {
+            it.copy(
+                draft = MapLocalDraft(id = UUID.randomUUID().toString()),
+                notice = null,
+                error = null,
+            )
+        }
     }
 
     fun onEdit(rule: MapLocalRule) {
+        val body = runCatching { store.readBody(rule) }.getOrDefault("")
         _uiState.update {
             it.copy(
                 draft = MapLocalDraft(
@@ -39,9 +46,41 @@ class MapLocalStateHolder(
                     urlPattern = rule.urlPattern,
                     status = rule.status.toString(),
                     headers = rule.headers.entries.joinToString("\n") { entry -> "${entry.key}: ${entry.value}" },
+                    body = body,
                     filePath = rule.filePath,
                 ),
                 notice = null,
+                error = null,
+            )
+        }
+    }
+
+    fun startFromFlow(flow: HttpFlowItem) {
+        val body = when (flow.responseBody.kind) {
+            app.myproxy.model.BodyKind.Text -> BodyFormatter.prettyJsonOrNull(flow.responseBody.text.orEmpty())
+                ?: flow.responseBody.text.orEmpty()
+            else -> ""
+        }
+        val headers = flow.responseHeaders
+            .filterNot { it.name.equals("Content-Length", ignoreCase = true) }
+            .joinToString("\n") { "${it.name}: ${it.value}" }
+            .ifBlank { "Content-Type: application/json" }
+        _uiState.update {
+            it.copy(
+                draft = MapLocalDraft(
+                    id = UUID.randomUUID().toString(),
+                    enabled = true,
+                    method = flow.method,
+                    urlPattern = flow.url,
+                    status = (flow.status ?: 200).toString(),
+                    headers = headers,
+                    body = body,
+                ),
+                notice = if (flow.responseBody.kind == app.myproxy.model.BodyKind.Binary) {
+                    "Binary body was not copied. Type the response you want to return."
+                } else {
+                    "Edit the response, then save. Matching requests will get this body."
+                },
                 error = null,
             )
         }
@@ -52,24 +91,29 @@ class MapLocalStateHolder(
     }
 
     fun onCancelEdit() {
-        _uiState.update { it.copy(draft = null) }
+        _uiState.update { it.copy(draft = null, notice = null, error = null) }
     }
 
     fun onSaveDraft() {
         val draft = _uiState.value.draft ?: return
         val status = draft.status.toIntOrNull()
-        if (draft.urlPattern.isBlank() || draft.filePath.isBlank() || status == null) {
-            _uiState.update { it.copy(error = "URL pattern, status, and file path are required.") }
+        if (draft.urlPattern.isBlank() || status == null) {
+            _uiState.update { it.copy(error = "URL pattern and status are required.") }
+            return
+        }
+        val id = draft.id ?: UUID.randomUUID().toString()
+        val bodyFile = runCatching { store.writeBody(id, draft.body) }.getOrElse { error ->
+            _uiState.update { it.copy(error = error.message ?: "Could not save the response body") }
             return
         }
         val rule = MapLocalRule(
-            id = draft.id ?: UUID.randomUUID().toString(),
+            id = id,
             enabled = draft.enabled,
             method = draft.method.trim().ifBlank { null },
             urlPattern = draft.urlPattern.trim(),
             status = status,
             headers = parseHeaders(draft.headers),
-            filePath = draft.filePath.trim(),
+            filePath = bodyFile.toAbsolutePath().toString(),
         )
         val next = _uiState.value.rules.filterNot { it.id == rule.id } + rule
         persist(next, notice = "Saved Map Local rule.")

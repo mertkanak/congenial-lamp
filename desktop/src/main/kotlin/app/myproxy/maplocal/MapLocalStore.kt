@@ -45,6 +45,19 @@ class MapLocalStore(
         }
     }
 
+    fun readBody(rule: MapLocalRule): String {
+        val path = Path.of(rule.filePath)
+        if (!path.exists()) return ""
+        return path.readText()
+    }
+
+    fun writeBody(ruleId: String, body: String): Path {
+        bodiesDir.createDirectories()
+        val bodyFile = bodiesDir.resolve("$ruleId.body")
+        bodyFile.writeText(body)
+        return bodyFile
+    }
+
     fun createFromFlow(flow: HttpFlowItem): MapLocalRule {
         bodiesDir.createDirectories()
         val id = UUID.randomUUID().toString()
