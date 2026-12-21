@@ -16,7 +16,7 @@ Breakpoint, rewrite, and installer packaging are out of scope for v0.1.
 
 - Python 3.12 or newer
 - mitmproxy 12.3.x, installed separately
-- JDK 21
+- A JDK to run Gradle. The UI compiles with JDK 21. If JDK 21 is missing, Gradle downloads it. Gradle itself needs a JVM it supports: Java 25 requires the Gradle 9 wrapper in this repo.
 - macOS or Windows for day-to-day use. The same commands work on Linux.
 
 Install mitmproxy with pip:
