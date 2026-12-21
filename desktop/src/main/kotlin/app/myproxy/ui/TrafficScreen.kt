@@ -50,16 +50,10 @@ fun TrafficScreen(
                 modifier = Modifier.weight(0.46f).fillMaxHeight(),
             )
             VerticalDivider()
-            Box(
-                modifier = Modifier.weight(0.54f).fillMaxHeight().padding(16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = state.selected?.let { "${it.method} ${it.url}" }
-                        ?: "Select a flow to inspect the request and response.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            DetailPanel(
+                flow = state.selected,
+                modifier = Modifier.weight(0.54f).fillMaxHeight(),
+            )
         }
     }
 }
