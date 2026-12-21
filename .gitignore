@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Gradle / Compose
+.gradle/
+**/build/
+desktop/.kotlin/
+local.properties
+
+# mitmproxy material and captured traffic must stay out of the repo
+.mitmproxy/
+*.pem
+*.p12
+*.key
+captures/
+*.har
+*.flow
+
+# Local MyProxy state
+.myproxy/
+
+# OS
+.DS_Store
+Thumbs.db
