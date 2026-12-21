@@ -21,6 +21,7 @@ class TrafficStateHolder(
     private val filter = MutableStateFlow("")
     private val selectedId = MutableStateFlow<String?>(null)
     private val detailTab = MutableStateFlow(0)
+    private val pinnedHost = MutableStateFlow<String?>(null)
 
     private val baseState = combine(
         repository.flows,
@@ -36,11 +37,26 @@ class TrafficStateHolder(
             visibleFlows = flows.filter { it.matches(query) },
             selectedId = selected?.takeIf { id -> flows.any { it.id == id } },
             detailTab = tab,
+            hosts = flows
+                .map { it.host }
+                .filter { it.isNotBlank() }
+                .groupingBy { it }
+                .eachCount()
+                .entries
+                .sortedBy { it.key.lowercase() }
+                .map { HostCount(it.key, it.value) },
         )
     }
 
-    val uiState: StateFlow<TrafficUiState> = combine(baseState, proxyStatus) { state, proxy ->
-        state.copy(proxyMessage = proxy.message)
+    val uiState: StateFlow<TrafficUiState> = combine(baseState, proxyStatus, pinnedHost) { state, proxy, pinned ->
+        val visible = state.flows.filter { flow ->
+            flow.matches(state.filter) && (pinned == null || flow.host.equals(pinned, ignoreCase = true))
+        }
+        state.copy(
+            proxyMessage = proxy.message,
+            pinnedHost = pinned,
+            visibleFlows = visible,
+        )
     }.stateIn(
         scope = scope,
         started = SharingStarted.Eagerly,
@@ -71,5 +87,9 @@ class TrafficStateHolder(
 
     fun onDetailTab(tab: Int) {
         detailTab.value = tab
+    }
+
+    fun onPinHost(host: String?) {
+        pinnedHost.value = host?.takeIf { it.isNotBlank() }
     }
 }

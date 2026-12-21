@@ -5,6 +5,8 @@ import androidx.compose.foundation.ContextMenuItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,18 +48,22 @@ fun TrafficScreen(
     onOpenMapLocal: () -> Unit,
     onMapLocal: (String) -> Unit,
     onDetailTab: (Int) -> Unit,
+    onPinHost: (String?) -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(MyProxyColors.bg)) {
         Toolbar(state, onFilterChange, onClear, onOpenMapLocal)
+        HostBar(state, onPinHost)
         HorizontalDivider(color = MyProxyColors.line)
         Row(Modifier.weight(1f).fillMaxWidth()) {
             FlowTable(
                 flows = state.visibleFlows,
                 selectedId = state.selectedId,
+                pinnedHost = state.pinnedHost,
                 emptyTitle = emptyTitle(state),
                 emptyHint = emptyHint(state),
                 onSelect = onSelect,
                 onMapLocal = onMapLocal,
+                onPinHost = onPinHost,
                 modifier = Modifier.weight(0.48f).fillMaxHeight(),
             )
             VerticalDivider(color = MyProxyColors.line)
@@ -158,13 +164,60 @@ private fun ToolbarButton(label: String, onClick: () -> Unit, emphasis: Boolean 
 }
 
 @Composable
+private fun HostBar(state: TrafficUiState, onPinHost: (String?) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MyProxyColors.panel)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Hosts", color = MyProxyColors.muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        HostChip(
+            label = "All",
+            count = state.flows.size,
+            selected = state.pinnedHost == null,
+            onClick = { onPinHost(null) },
+        )
+        state.hosts.forEach { host ->
+            HostChip(
+                label = host.host,
+                count = host.count,
+                selected = state.pinnedHost.equals(host.host, ignoreCase = true),
+                onClick = { onPinHost(host.host) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun HostChip(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (selected) MyProxyColors.accentDim else MyProxyColors.panelRaised)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = if (selected) MyProxyColors.accent else MyProxyColors.text, fontSize = 12.sp, maxLines = 1)
+        Text(count.toString(), color = MyProxyColors.muted, fontSize = 11.sp, fontFamily = Mono)
+    }
+}
+
+@Composable
 private fun FlowTable(
     flows: List<HttpFlowItem>,
     selectedId: String?,
+    pinnedHost: String?,
     emptyTitle: String,
     emptyHint: String,
     onSelect: (String) -> Unit,
     onMapLocal: (String) -> Unit,
+    onPinHost: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.background(MyProxyColors.bg)) {
@@ -194,12 +247,22 @@ private fun FlowTable(
                 items(flows, key = { it.id }) { flow ->
                     ContextMenuArea(
                         items = {
-                            listOf(
-                                ContextMenuItem("Map Local") {
-                                    onSelect(flow.id)
-                                    onMapLocal(flow.id)
-                                },
-                            )
+                            buildList {
+                                add(
+                                    ContextMenuItem("Map Local") {
+                                        onSelect(flow.id)
+                                        onMapLocal(flow.id)
+                                    },
+                                )
+                                if (flow.host.isNotBlank()) {
+                                    val pinned = pinnedHost.equals(flow.host, ignoreCase = true)
+                                    add(
+                                        ContextMenuItem(if (pinned) "Unpin host" else "Pin host") {
+                                            onPinHost(if (pinned) null else flow.host)
+                                        },
+                                    )
+                                }
+                            }
                         },
                     ) {
                         FlowRow(flow, selected = flow.id == selectedId, onSelect = onSelect)
@@ -273,6 +336,7 @@ private fun StatusBar(state: TrafficUiState) {
     ) {
         Text("${state.visibleFlows.size} shown", color = MyProxyColors.muted, fontSize = 12.sp)
         Text("${state.flows.size} captured", color = MyProxyColors.muted, fontSize = 12.sp)
+        state.pinnedHost?.let { Text("Pinned $it", color = MyProxyColors.accent, fontSize = 12.sp) }
         Text(state.proxyMessage, color = MyProxyColors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -289,11 +353,13 @@ private fun statusColor(flow: HttpFlowItem): Color = when {
 private fun emptyTitle(state: TrafficUiState): String = when {
     state.flows.isEmpty() && state.connection != ConnectionState.Connected -> "Waiting for traffic"
     state.flows.isEmpty() -> "No requests yet"
+    state.pinnedHost != null -> "No requests for ${state.pinnedHost}"
     else -> "No matches"
 }
 
 private fun emptyHint(state: TrafficUiState): String = when {
     state.flows.isEmpty() && state.connection != ConnectionState.Connected -> state.proxyMessage
     state.flows.isEmpty() -> "Open Safari, or point the Android emulator at 10.0.2.2:8080."
+    state.pinnedHost != null -> "Choose All hosts to see the rest of the capture."
     else -> "Try a shorter host, path, or status."
 }
