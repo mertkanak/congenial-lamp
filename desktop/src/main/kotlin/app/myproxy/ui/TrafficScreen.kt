@@ -81,6 +81,13 @@ private fun TopBar(
     ) {
         Text("MyProxy", fontWeight = FontWeight.SemiBold)
         ConnectionBadge(state.connection)
+        Text(
+            state.proxyMessage,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         OutlinedTextField(
             value = state.filter,
             onValueChange = onFilterChange,
@@ -214,9 +221,9 @@ private fun statusColor(flow: HttpFlowItem) = when {
 
 private fun emptyMessage(state: TrafficUiState): String = when {
     state.flows.isEmpty() && state.connection != ConnectionState.Connected ->
-        "Waiting for the bridge on 127.0.0.1:9999. Start mitmdump with bridge/bridge.py."
+        state.proxyMessage.ifBlank { "Starting proxy…" }
     state.flows.isEmpty() ->
-        "No flows yet. Send traffic through the proxy on port 8080."
+        "No flows yet. Browse in Safari, or use the Android emulator proxy 10.0.2.2:8080."
     state.visibleFlows.isEmpty() ->
         "No flows match this filter."
     else -> ""

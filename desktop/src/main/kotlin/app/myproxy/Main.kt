@@ -15,6 +15,7 @@ import app.myproxy.maplocal.MapLocalStore
 import app.myproxy.ui.MapLocalScreen
 import app.myproxy.ui.MapLocalStateHolder
 import app.myproxy.ui.MyProxyTheme
+import app.myproxy.runtime.ProxyRuntime
 import app.myproxy.ui.TrafficScreen
 import app.myproxy.ui.TrafficStateHolder
 import kotlinx.coroutines.CoroutineScope
@@ -28,11 +29,14 @@ fun main() = application {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val repository = FlowRepository()
     val bridgeClient = BridgeClient(scope)
-    val traffic = TrafficStateHolder(repository, bridgeClient, scope)
     val mapLocal = MapLocalStateHolder(MapLocalStore())
+    val proxyRuntime = ProxyRuntime()
+    val traffic = TrafficStateHolder(repository, bridgeClient, proxyRuntime.status, scope)
+    Thread({ proxyRuntime.start() }, "myproxy-runtime").apply { isDaemon = true }.start()
 
     Window(
         onCloseRequest = {
+            proxyRuntime.stop()
             bridgeClient.stop()
             scope.cancel()
             exitApplication()

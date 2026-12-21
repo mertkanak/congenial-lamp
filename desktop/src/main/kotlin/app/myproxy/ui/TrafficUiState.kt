@@ -10,6 +10,7 @@ data class TrafficUiState(
     val visibleFlows: List<HttpFlowItem> = emptyList(),
     val selectedId: String? = null,
     val detailTab: Int = 0,
+    val proxyMessage: String = "Starting proxy…",
 ) {
     val selected: HttpFlowItem?
         get() = flows.firstOrNull { it.id == selectedId }

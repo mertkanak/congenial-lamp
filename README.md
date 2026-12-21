@@ -36,35 +36,25 @@ Confirm the version is 12.3.x.
 
 ## Run
 
-From the repository root, start the bridge:
+Install mitmproxy first, then start MyProxy with one command.
+
+macOS:
 
 ```bash
-mitmdump -s bridge/bridge.py --listen-port 8080
+./start.sh
 ```
 
-The addon listens for the UI on `127.0.0.1:9999`. Point a client at the proxy on port 8080.
-
-In another terminal, start the desktop UI:
-
-```bash
-cd desktop
-./gradlew run
-```
-
-On Windows:
+Windows:
 
 ```bat
-cd desktop
-gradlew.bat run
+start.bat
 ```
 
-To capture traffic from a phone on the same network, bind the proxy to the LAN and allow non-local clients:
+The desktop app starts `mitmdump` itself, listens on port 8080, and connects the UI to `127.0.0.1:9999`. On macOS it also turns on the system HTTP and HTTPS proxy while the window is open, then restores the previous proxy settings when you quit.
 
-```bash
-mitmdump -s bridge/bridge.py --listen-host 0.0.0.0 --listen-port 8080 --set block_global=false
-```
+HTTPS pages need the mitmproxy CA trusted once. With MyProxy open, visit [http://mitm.it](http://mitm.it) and trust the certificate.
 
-Android setup, including the mitmproxy CA, is in [docs/android-setup.md](docs/android-setup.md).
+Android emulator proxy: `10.0.2.2:8080`. Phone setup is in [docs/android-setup.md](docs/android-setup.md).
 
 A quick local check, with a site already listening on port 8765:
 

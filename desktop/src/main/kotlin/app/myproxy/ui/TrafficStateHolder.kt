@@ -3,6 +3,7 @@ package app.myproxy.ui
 import app.myproxy.bridge.BridgeClient
 import app.myproxy.data.FlowRepository
 import app.myproxy.model.ConnectionState
+import app.myproxy.runtime.ProxyRuntimeStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -14,29 +15,32 @@ import kotlinx.coroutines.launch
 class TrafficStateHolder(
     private val repository: FlowRepository,
     private val bridgeClient: BridgeClient,
+    private val proxyStatus: StateFlow<ProxyRuntimeStatus>,
     scope: CoroutineScope,
 ) {
     private val filter = MutableStateFlow("")
     private val selectedId = MutableStateFlow<String?>(null)
     private val detailTab = MutableStateFlow(0)
 
-    val uiState: StateFlow<TrafficUiState> = combine(
+    private val baseState = combine(
         repository.flows,
         bridgeClient.connection,
         filter,
         selectedId,
         detailTab,
     ) { flows, connection, query, selected, tab ->
-        val visible = flows.filter { it.matches(query) }
-        val selectedStillVisible = selected != null && flows.any { it.id == selected }
         TrafficUiState(
             connection = connection,
             filter = query,
             flows = flows,
-            visibleFlows = visible,
-            selectedId = if (selectedStillVisible) selected else null,
+            visibleFlows = flows.filter { it.matches(query) },
+            selectedId = selected?.takeIf { id -> flows.any { it.id == id } },
             detailTab = tab,
         )
+    }
+
+    val uiState: StateFlow<TrafficUiState> = combine(baseState, proxyStatus) { state, proxy ->
+        state.copy(proxyMessage = proxy.message)
     }.stateIn(
         scope = scope,
         started = SharingStarted.Eagerly,
