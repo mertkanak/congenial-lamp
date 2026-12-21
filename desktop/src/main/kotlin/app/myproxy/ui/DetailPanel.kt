@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,22 +75,49 @@ fun DetailPanel(
                 Text(flow.error, color = MyProxyColors.danger, fontSize = 12.sp)
             }
         }
-        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            DetailTab("Request", selected = tab == 0) { onTabChange(0) }
-            DetailTab("Response", selected = tab == 1) { onTabChange(1) }
-        }
-        Spacer(Modifier.height(8.dp))
         HorizontalDivider(color = MyProxyColors.line)
-        if (tab == 0) {
-            MessagePane(flow.requestHeaders, flow.requestBody, "No request body.")
-        } else {
+        Row(Modifier.weight(1f).fillMaxWidth()) {
+            InspectorSection(
+                title = "REQUEST",
+                headers = flow.requestHeaders,
+                body = flow.requestBody,
+                emptyBody = "No request body.",
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+            VerticalDivider(color = MyProxyColors.line)
             val empty = when {
                 flow.status == null && flow.error == null -> "Waiting for the response."
                 flow.error != null && flow.status == null -> flow.error
                 else -> "No response body."
             }
-            MessagePane(flow.responseHeaders, flow.responseBody, empty)
+            InspectorSection(
+                title = "RESPONSE",
+                headers = flow.responseHeaders,
+                body = flow.responseBody,
+                emptyBody = empty,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
         }
+    }
+}
+
+@Composable
+private fun InspectorSection(
+    title: String,
+    headers: List<Header>,
+    body: BodySnapshot,
+    emptyBody: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Text(
+            title,
+            color = MyProxyColors.muted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        )
+        MessagePane(headers, body, emptyBody)
     }
 }
 
@@ -129,9 +158,22 @@ private fun DetailTab(label: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun MessagePane(headers: List<Header>, body: BodySnapshot, emptyBody: String) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        SectionTitle("BODY")
+        val rendered = if (body.kind == BodyKind.Empty) emptyBody else BodyFormatter.display(body)
+        Text(
+            rendered,
+            color = if (body.kind == BodyKind.Empty) MyProxyColors.muted else MyProxyColors.text,
+            fontFamily = Mono,
+            fontSize = 12.sp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(MyProxyColors.bg)
+                .padding(10.dp),
+        )
         SectionTitle("HEADERS")
         if (headers.isEmpty()) {
             Text("No headers.", color = MyProxyColors.muted, fontSize = 13.sp)
@@ -144,12 +186,12 @@ private fun MessagePane(headers: List<Header>, body: BodySnapshot, emptyBody: St
             ) {
                 headers.forEachIndexed { index, header ->
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
                             header.name,
-                            modifier = Modifier.width(150.dp),
+                            modifier = Modifier.width(140.dp),
                             color = MyProxyColors.accent,
                             fontFamily = Mono,
                             fontSize = 12.sp,
@@ -162,19 +204,6 @@ private fun MessagePane(headers: List<Header>, body: BodySnapshot, emptyBody: St
                 }
             }
         }
-        SectionTitle("BODY")
-        val rendered = if (body.kind == BodyKind.Empty) emptyBody else BodyFormatter.display(body)
-        Text(
-            rendered,
-            color = if (body.kind == BodyKind.Empty) MyProxyColors.muted else MyProxyColors.text,
-            fontFamily = Mono,
-            fontSize = 12.sp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .background(MyProxyColors.bg)
-                .padding(12.dp),
-        )
     }
 }
 

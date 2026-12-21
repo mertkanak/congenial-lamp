@@ -90,6 +90,11 @@ class TrafficStateHolder(
     }
 
     fun onPinHost(host: String?) {
-        pinnedHost.value = host?.takeIf { it.isNotBlank() }
+        val pinned = host?.takeIf { it.isNotBlank() }
+        pinnedHost.value = pinned
+        val selected = repository.flows.value.firstOrNull { it.id == selectedId.value }
+        if (pinned != null && selected != null && !selected.host.equals(pinned, ignoreCase = true)) {
+            selectedId.value = null
+        }
     }
 }

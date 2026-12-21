@@ -52,27 +52,34 @@ fun TrafficScreen(
 ) {
     Column(Modifier.fillMaxSize().background(MyProxyColors.bg)) {
         Toolbar(state, onFilterChange, onClear, onOpenMapLocal)
-        HostBar(state, onPinHost)
         HorizontalDivider(color = MyProxyColors.line)
         Row(Modifier.weight(1f).fillMaxWidth()) {
-            FlowTable(
-                flows = state.visibleFlows,
-                selectedId = state.selectedId,
-                pinnedHost = state.pinnedHost,
-                emptyTitle = emptyTitle(state),
-                emptyHint = emptyHint(state),
-                onSelect = onSelect,
-                onMapLocal = onMapLocal,
+            DomainSidebar(
+                state = state,
                 onPinHost = onPinHost,
-                modifier = Modifier.weight(0.48f).fillMaxHeight(),
+                modifier = Modifier.width(220.dp).fillMaxHeight(),
             )
             VerticalDivider(color = MyProxyColors.line)
-            DetailPanel(
-                flow = state.selected,
-                tab = state.detailTab,
-                onTabChange = onDetailTab,
-                modifier = Modifier.weight(0.52f).fillMaxHeight(),
-            )
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                FlowTable(
+                    flows = state.visibleFlows,
+                    selectedId = state.selectedId,
+                    pinnedHost = state.pinnedHost,
+                    emptyTitle = emptyTitle(state),
+                    emptyHint = emptyHint(state),
+                    onSelect = onSelect,
+                    onMapLocal = onMapLocal,
+                    onPinHost = onPinHost,
+                    modifier = Modifier.weight(0.34f).fillMaxWidth(),
+                )
+                HorizontalDivider(color = MyProxyColors.line)
+                DetailPanel(
+                    flow = state.selected,
+                    tab = state.detailTab,
+                    onTabChange = onDetailTab,
+                    modifier = Modifier.weight(0.66f).fillMaxWidth(),
+                )
+            }
         }
         HorizontalDivider(color = MyProxyColors.line)
         StatusBar(state)
@@ -125,24 +132,37 @@ private fun StatusPill(connection: ConnectionState) {
 
 @Composable
 private fun SearchField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    val textStyle = TextStyle(
+        color = MyProxyColors.text,
+        fontSize = 13.sp,
+        lineHeight = 16.sp,
+    )
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
         singleLine = true,
         cursorBrush = SolidColor(MyProxyColors.accent),
-        textStyle = TextStyle(color = MyProxyColors.text, fontSize = 13.sp),
+        textStyle = textStyle,
         modifier = modifier
             .height(34.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(MyProxyColors.bg)
-            .border(1.dp, MyProxyColors.line, RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp),
+            .border(1.dp, MyProxyColors.line, RoundedCornerShape(8.dp)),
         decorationBox = { inner ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
                 if (value.isEmpty()) {
-                    Text("Filter host, path, method, status", color = MyProxyColors.muted, fontSize = 13.sp)
+                    Text(
+                        "Filter host, path, method, status",
+                        color = MyProxyColors.muted,
+                        style = textStyle.copy(color = MyProxyColors.muted),
+                    )
                 }
-                inner()
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                    inner()
+                }
             }
         },
     )
@@ -164,46 +184,58 @@ private fun ToolbarButton(label: String, onClick: () -> Unit, emphasis: Boolean 
 }
 
 @Composable
-private fun HostBar(state: TrafficUiState, onPinHost: (String?) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MyProxyColors.panel)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("Hosts", color = MyProxyColors.muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-        HostChip(
-            label = "All",
-            count = state.flows.size,
-            selected = state.pinnedHost == null,
-            onClick = { onPinHost(null) },
+private fun DomainSidebar(
+    state: TrafficUiState,
+    onPinHost: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.background(MyProxyColors.panel)) {
+        Text(
+            "DOMAINS",
+            color = MyProxyColors.muted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
         )
-        state.hosts.forEach { host ->
-            HostChip(
-                label = host.host,
-                count = host.count,
-                selected = state.pinnedHost.equals(host.host, ignoreCase = true),
-                onClick = { onPinHost(host.host) },
-            )
+        LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                DomainRow(
+                    label = "All Requests",
+                    count = state.flows.size,
+                    selected = state.pinnedHost == null,
+                    onClick = { onPinHost(null) },
+                )
+            }
+            items(state.hosts, key = { it.host }) { host ->
+                DomainRow(
+                    label = host.host,
+                    count = host.count,
+                    selected = state.pinnedHost.equals(host.host, ignoreCase = true),
+                    onClick = { onPinHost(host.host) },
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun HostChip(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+private fun DomainRow(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (selected) MyProxyColors.accentDim else MyProxyColors.panelRaised)
+            .fillMaxWidth()
+            .background(if (selected) MyProxyColors.accentDim else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = if (selected) MyProxyColors.accent else MyProxyColors.text, fontSize = 12.sp, maxLines = 1)
+        Text(
+            label,
+            modifier = Modifier.weight(1f),
+            color = if (selected) MyProxyColors.accent else MyProxyColors.text,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         Text(count.toString(), color = MyProxyColors.muted, fontSize = 11.sp, fontFamily = Mono)
     }
 }
