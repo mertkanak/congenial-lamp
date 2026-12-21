@@ -3,6 +3,7 @@ package app.myproxy.ui
 import androidx.compose.foundation.ContextMenuArea
 import androidx.compose.foundation.ContextMenuItem
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,20 +18,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.myproxy.model.ConnectionState
 import app.myproxy.model.HttpFlowItem
 
@@ -44,94 +47,147 @@ fun TrafficScreen(
     onMapLocal: (String) -> Unit,
     onDetailTab: (Int) -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        TopBar(state, onFilterChange, onClear, onOpenMapLocal)
-        HorizontalDivider()
-        Row(Modifier.fillMaxSize()) {
-            FlowList(
+    Column(Modifier.fillMaxSize().background(MyProxyColors.bg)) {
+        Toolbar(state, onFilterChange, onClear, onOpenMapLocal)
+        HorizontalDivider(color = MyProxyColors.line)
+        Row(Modifier.weight(1f).fillMaxWidth()) {
+            FlowTable(
                 flows = state.visibleFlows,
                 selectedId = state.selectedId,
-                emptyMessage = emptyMessage(state),
+                emptyTitle = emptyTitle(state),
+                emptyHint = emptyHint(state),
                 onSelect = onSelect,
                 onMapLocal = onMapLocal,
-                modifier = Modifier.weight(0.46f).fillMaxHeight(),
+                modifier = Modifier.weight(0.48f).fillMaxHeight(),
             )
-            VerticalDivider()
+            VerticalDivider(color = MyProxyColors.line)
             DetailPanel(
                 flow = state.selected,
                 tab = state.detailTab,
                 onTabChange = onDetailTab,
-                modifier = Modifier.weight(0.54f).fillMaxHeight(),
+                modifier = Modifier.weight(0.52f).fillMaxHeight(),
             )
         }
+        HorizontalDivider(color = MyProxyColors.line)
+        StatusBar(state)
     }
 }
 
 @Composable
-private fun TopBar(
+private fun Toolbar(
     state: TrafficUiState,
     onFilterChange: (String) -> Unit,
     onClear: () -> Unit,
     onOpenMapLocal: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().background(MyProxyColors.panel).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("MyProxy", fontWeight = FontWeight.SemiBold)
-        ConnectionBadge(state.connection)
-        Text(
-            state.proxyMessage,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        OutlinedTextField(
+        Text("MyProxy", color = MyProxyColors.text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        StatusPill(state.connection)
+        SearchField(
             value = state.filter,
             onValueChange = onFilterChange,
             modifier = Modifier.weight(1f),
-            singleLine = true,
-            placeholder = { Text("Filter by method, host, path, or status") },
         )
-        OutlinedButton(onClick = onOpenMapLocal) { Text("Map Local") }
-        Button(onClick = onClear) { Text("Clear") }
+        ToolbarButton("Map Local", onOpenMapLocal)
+        ToolbarButton("Clear", onClear, emphasis = true)
     }
 }
 
 @Composable
-private fun ConnectionBadge(connection: ConnectionState) {
+private fun StatusPill(connection: ConnectionState) {
     val (label, color) = when (connection) {
-        ConnectionState.Connected -> "Connected" to MaterialTheme.colorScheme.primary
-        ConnectionState.Connecting -> "Connecting" to MaterialTheme.colorScheme.onSurfaceVariant
-        ConnectionState.Disconnected -> "Disconnected" to MaterialTheme.colorScheme.error
+        ConnectionState.Connected -> "Live" to MyProxyColors.ok
+        ConnectionState.Connecting -> "Starting" to MyProxyColors.warn
+        ConnectionState.Disconnected -> "Offline" to MyProxyColors.danger
     }
-    Text(label, color = color, style = MaterialTheme.typography.labelLarge)
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(color.copy(alpha = 0.14f))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.width(7.dp).height(7.dp).clip(RoundedCornerShape(99.dp)).background(color))
+        Text(label, color = color, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+    }
 }
 
 @Composable
-private fun FlowList(
+private fun SearchField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        cursorBrush = SolidColor(MyProxyColors.accent),
+        textStyle = TextStyle(color = MyProxyColors.text, fontSize = 13.sp),
+        modifier = modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(MyProxyColors.bg)
+            .border(1.dp, MyProxyColors.line, RoundedCornerShape(8.dp))
+            .padding(horizontal = 10.dp),
+        decorationBox = { inner ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) {
+                    Text("Filter host, path, method, status", color = MyProxyColors.muted, fontSize = 13.sp)
+                }
+                inner()
+            }
+        },
+    )
+}
+
+@Composable
+private fun ToolbarButton(label: String, onClick: () -> Unit, emphasis: Boolean = false) {
+    val bg = if (emphasis) MyProxyColors.accent else MyProxyColors.panelRaised
+    val fg = if (emphasis) Color(0xFF06201C) else MyProxyColors.text
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Text(label, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun FlowTable(
     flows: List<HttpFlowItem>,
     selectedId: String?,
-    emptyMessage: String,
+    emptyTitle: String,
+    emptyHint: String,
     onSelect: (String) -> Unit,
     onMapLocal: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier) {
+    Column(modifier.background(MyProxyColors.bg)) {
         Row(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().background(MyProxyColors.panel).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            HeaderCell("Method", 72.dp)
-            HeaderCell("Status", 64.dp)
-            Text("Host / path", modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-            HeaderCell("Time", 72.dp)
+            HeaderLabel("Method", 78.dp)
+            HeaderLabel("Status", 64.dp)
+            Text("Request", modifier = Modifier.weight(1f), color = MyProxyColors.muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            HeaderLabel("Size", 64.dp)
+            HeaderLabel("Time", 64.dp)
         }
-        HorizontalDivider()
+        HorizontalDivider(color = MyProxyColors.line)
         if (flows.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(emptyMessage, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(
+                Modifier.fillMaxSize().padding(28.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(emptyTitle, color = MyProxyColors.text, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                Spacer(Modifier.height(6.dp))
+                Text(emptyHint, color = MyProxyColors.muted, fontSize = 13.sp)
             }
         } else {
             LazyColumn(Modifier.fillMaxSize()) {
@@ -148,7 +204,6 @@ private fun FlowList(
                     ) {
                         FlowRow(flow, selected = flow.id == selectedId, onSelect = onSelect)
                     }
-                    HorizontalDivider()
                 }
             }
         }
@@ -156,13 +211,13 @@ private fun FlowList(
 }
 
 @Composable
-private fun HeaderCell(text: String, width: androidx.compose.ui.unit.Dp) {
-    Text(text, modifier = Modifier.width(width), style = MaterialTheme.typography.labelMedium)
+private fun HeaderLabel(text: String, width: androidx.compose.ui.unit.Dp) {
+    Text(text, modifier = Modifier.width(width), color = MyProxyColors.muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
 }
 
 @Composable
 private fun FlowRow(flow: HttpFlowItem, selected: Boolean, onSelect: (String) -> Unit) {
-    val background = if (selected) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.background
+    val background = if (selected) MyProxyColors.accentDim else Color.Transparent
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -171,60 +226,74 @@ private fun FlowRow(flow: HttpFlowItem, selected: Boolean, onSelect: (String) ->
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.width(72.dp)) {
+        Column(Modifier.width(78.dp)) {
             Text(
                 flow.method.ifBlank { "—" },
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Medium,
+                color = methodColor(flow.method),
+                fontFamily = Mono,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 12.sp,
                 maxLines = 1,
             )
             if (flow.mapped) {
-                Text("mapped", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                Text("MAPPED", color = MyProxyColors.accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
         }
         Text(
             flow.statusLabel,
             modifier = Modifier.width(64.dp),
-            fontFamily = FontFamily.Monospace,
             color = statusColor(flow),
-            maxLines = 1,
+            fontFamily = Mono,
+            fontWeight = FontWeight.Medium,
+            fontSize = 12.sp,
         )
-        Column(Modifier.weight(1f)) {
-            Text(flow.host.ifBlank { "—" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(flow.host.ifBlank { "—" }, color = MyProxyColors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
             Text(
                 flow.path.ifBlank { "—" },
+                color = MyProxyColors.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onBackground,
-                style = MaterialTheme.typography.bodySmall,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = Mono,
+                fontSize = 12.sp,
             )
         }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            flow.durationLabel,
-            modifier = Modifier.width(72.dp),
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace,
-        )
+        Text(flow.sizeLabel, modifier = Modifier.width(64.dp), color = MyProxyColors.muted, fontFamily = Mono, fontSize = 12.sp)
+        Text(flow.durationLabel, modifier = Modifier.width(64.dp), color = MyProxyColors.muted, fontFamily = Mono, fontSize = 12.sp)
     }
+    HorizontalDivider(color = MyProxyColors.line.copy(alpha = 0.7f))
 }
 
 @Composable
-private fun statusColor(flow: HttpFlowItem) = when {
-    flow.error != null -> MaterialTheme.colorScheme.error
-    flow.status == null -> MaterialTheme.colorScheme.onSurfaceVariant
-    flow.status in 200..299 -> MaterialTheme.colorScheme.primary
-    flow.status in 400..599 -> MaterialTheme.colorScheme.error
-    else -> MaterialTheme.colorScheme.onSurface
+private fun StatusBar(state: TrafficUiState) {
+    Row(
+        Modifier.fillMaxWidth().background(MyProxyColors.panel).padding(horizontal = 14.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text("${state.visibleFlows.size} shown", color = MyProxyColors.muted, fontSize = 12.sp)
+        Text("${state.flows.size} captured", color = MyProxyColors.muted, fontSize = 12.sp)
+        Text(state.proxyMessage, color = MyProxyColors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
-private fun emptyMessage(state: TrafficUiState): String = when {
-    state.flows.isEmpty() && state.connection != ConnectionState.Connected ->
-        state.proxyMessage.ifBlank { "Starting proxy…" }
-    state.flows.isEmpty() ->
-        "No flows yet. Browse in Safari, or use the Android emulator proxy 10.0.2.2:8080."
-    state.visibleFlows.isEmpty() ->
-        "No flows match this filter."
-    else -> ""
+private fun statusColor(flow: HttpFlowItem): Color = when {
+    flow.error != null -> MyProxyColors.danger
+    flow.status == null -> MyProxyColors.muted
+    flow.status in 200..299 -> MyProxyColors.ok
+    flow.status in 300..399 -> MyProxyColors.warn
+    flow.status in 400..599 -> MyProxyColors.danger
+    else -> MyProxyColors.text
+}
+
+private fun emptyTitle(state: TrafficUiState): String = when {
+    state.flows.isEmpty() && state.connection != ConnectionState.Connected -> "Waiting for traffic"
+    state.flows.isEmpty() -> "No requests yet"
+    else -> "No matches"
+}
+
+private fun emptyHint(state: TrafficUiState): String = when {
+    state.flows.isEmpty() && state.connection != ConnectionState.Connected -> state.proxyMessage
+    state.flows.isEmpty() -> "Open Safari, or point the Android emulator at 10.0.2.2:8080."
+    else -> "Try a shorter host, path, or status."
 }

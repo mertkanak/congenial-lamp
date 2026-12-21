@@ -1,6 +1,7 @@
 package app.myproxy.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,20 +11,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.myproxy.maplocal.MapLocalRule
 
 @Composable
@@ -38,38 +38,37 @@ fun MapLocalScreen(
     onSaveDraft: () -> Unit,
     onCancelEdit: () -> Unit,
 ) {
-    Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Column(Modifier.fillMaxSize().background(MyProxyColors.bg)) {
         Row(
-            Modifier.fillMaxWidth(),
+            Modifier.fillMaxWidth().background(MyProxyColors.panel).padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Map Local", style = MaterialTheme.typography.headlineSmall)
+            Column {
+                Text("Map Local", color = MyProxyColors.text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                Text("Answer matching requests from a local file.", color = MyProxyColors.muted, fontSize = 12.sp)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onBack) { Text("Traffic") }
-                Button(onClick = onAdd) { Text("Add rule") }
+                SmallAction("Traffic", onClick = onBack)
+                SmallAction("Add rule", emphasis = true, onClick = onAdd)
             }
         }
-        Text(
-            "Rules are written to ~/.myproxy/maplocal.json. The bridge reloads the file when its modification time changes.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        state.notice?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-
-        val draft = state.draft
-        if (draft != null) {
-            RuleEditor(draft, onDraftChange, onSaveDraft, onCancelEdit)
-        } else if (state.rules.isEmpty()) {
-            Text("No Map Local rules yet. Add one, or right-click a flow and choose Map Local.")
-        } else {
-            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(state.rules, key = { it.id }) { rule ->
-                    RuleRow(rule, onEdit, onToggle, onDelete)
-                    HorizontalDivider()
+        HorizontalDivider(color = MyProxyColors.line)
+        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            state.error?.let { Text(it, color = MyProxyColors.danger, fontSize = 13.sp) }
+            state.notice?.let { Text(it, color = MyProxyColors.accent, fontSize = 13.sp) }
+            val draft = state.draft
+            when {
+                draft != null -> RuleEditor(draft, onDraftChange, onSaveDraft, onCancelEdit)
+                state.rules.isEmpty() -> Text(
+                    "No rules yet. Add one, or right-click a request and choose Map Local.",
+                    color = MyProxyColors.muted,
+                    fontSize = 13.sp,
+                )
+                else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(state.rules, key = { it.id }) { rule ->
+                        RuleCard(rule, onEdit, onToggle, onDelete)
+                    }
                 }
             }
         }
@@ -77,31 +76,37 @@ fun MapLocalScreen(
 }
 
 @Composable
-private fun RuleRow(
+private fun RuleCard(
     rule: MapLocalRule,
     onEdit: (MapLocalRule) -> Unit,
     onToggle: (String, Boolean) -> Unit,
     onDelete: (String) -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(MyProxyColors.panel)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Switch(checked = rule.enabled, onCheckedChange = { onToggle(rule.id, it) })
         Column(Modifier.weight(1f)) {
             Text(
-                "${rule.method ?: "ANY"}  ${rule.urlPattern}",
-                fontFamily = FontFamily.Monospace,
+                "${rule.method ?: "ANY"}   ${rule.urlPattern}",
+                color = MyProxyColors.text,
+                fontFamily = Mono,
+                fontSize = 13.sp,
             )
             Text(
                 "${rule.status}  ·  ${rule.filePath}",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
+                color = MyProxyColors.muted,
+                fontSize = 12.sp,
             )
         }
-        OutlinedButton(onClick = { onEdit(rule) }) { Text("Edit") }
-        OutlinedButton(onClick = { onDelete(rule.id) }) { Text("Delete") }
+        SmallAction("Edit") { onEdit(rule) }
+        SmallAction("Delete") { onDelete(rule.id) }
     }
 }
 
@@ -113,50 +118,54 @@ private fun RuleEditor(
     onCancel: () -> Unit,
 ) {
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(MyProxyColors.panel)
+            .verticalScroll(rememberScrollState())
+            .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = draft.enabled, onCheckedChange = { onDraftChange(draft.copy(enabled = it)) })
-            Text("Enabled")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Switch(checked = draft.enabled, onCheckedChange = { onDraftChange(draft.copy(enabled = it)) })
+            Text("Enabled", color = MyProxyColors.text)
         }
-        OutlinedTextField(
-            value = draft.method,
-            onValueChange = { onDraftChange(draft.copy(method = it)) },
-            label = { Text("Method (optional)") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
-        OutlinedTextField(
-            value = draft.urlPattern,
-            onValueChange = { onDraftChange(draft.copy(urlPattern = it)) },
-            label = { Text("URL pattern (glob)") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
-        OutlinedTextField(
-            value = draft.status,
-            onValueChange = { onDraftChange(draft.copy(status = it)) },
-            label = { Text("Status") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
-        OutlinedTextField(
-            value = draft.headers,
-            onValueChange = { onDraftChange(draft.copy(headers = it)) },
-            label = { Text("Headers, one Name: value per line") },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OutlinedTextField(
-            value = draft.filePath,
-            onValueChange = { onDraftChange(draft.copy(filePath = it)) },
-            label = { Text("File path") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-        )
+        Field("Method, optional", draft.method) { onDraftChange(draft.copy(method = it)) }
+        Field("URL pattern", draft.urlPattern) { onDraftChange(draft.copy(urlPattern = it)) }
+        Field("Status", draft.status) { onDraftChange(draft.copy(status = it)) }
+        Field("Headers, one Name: value per line", draft.headers, singleLine = false) { onDraftChange(draft.copy(headers = it)) }
+        Field("File path", draft.filePath) { onDraftChange(draft.copy(filePath = it)) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onSave) { Text("Save") }
-            OutlinedButton(onClick = onCancel) { Text("Cancel") }
+            SmallAction("Save", emphasis = true, onClick = onSave)
+            SmallAction("Cancel", onClick = onCancel)
         }
     }
 }
+
+@Composable
+private fun Field(label: String, value: String, singleLine: Boolean = true, onValueChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = singleLine,
+    )
+}
+
+@Composable
+private fun SmallAction(label: String, emphasis: Boolean = false, onClick: () -> Unit) {
+    Text(
+        label,
+        color = if (emphasis) ColorAccentOn else MyProxyColors.text,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (emphasis) MyProxyColors.accent else MyProxyColors.panelRaised)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    )
+}
+
+private val ColorAccentOn = androidx.compose.ui.graphics.Color(0xFF06201C)

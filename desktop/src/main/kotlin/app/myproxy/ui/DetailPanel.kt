@@ -1,25 +1,31 @@
 package app.myproxy.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.myproxy.model.BodyKind
 import app.myproxy.model.BodySnapshot
 import app.myproxy.model.Header
 import app.myproxy.model.HttpFlowItem
@@ -32,99 +38,155 @@ fun DetailPanel(
     modifier: Modifier = Modifier,
 ) {
     if (flow == null) {
-        Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Text(
-                "Select a flow to inspect the request and response.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Column(
+            modifier.fillMaxSize().background(MyProxyColors.panel).padding(28.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("Select a request", color = MyProxyColors.text, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+            Spacer(Modifier.height(6.dp))
+            Text("Headers and body open here.", color = MyProxyColors.muted, fontSize = 13.sp)
         }
         return
     }
 
-    Column(modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Column(modifier.fillMaxSize().background(MyProxyColors.panel)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text(
-                "${flow.method} ${flow.url}",
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = FontFamily.Monospace,
+                flow.url.ifBlank { flow.path },
+                color = MyProxyColors.text,
+                fontFamily = Mono,
+                fontSize = 13.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
-            val summary = buildString {
-                append(flow.statusLabel)
-                if (flow.responseReason.isNotBlank()) append(" ${flow.responseReason}")
-                append("  ·  ${flow.durationLabel}")
-                if (flow.mapped) append("  ·  mapped")
-                if (flow.error != null) append("  ·  ${flow.error}")
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                MetaChip(flow.method.ifBlank { "—" }, methodColor(flow.method))
+                MetaChip(flow.statusLabel, statusTone(flow))
+                MetaChip(flow.durationLabel, MyProxyColors.muted)
+                if (flow.contentType.isNotBlank()) MetaChip(flow.contentType, MyProxyColors.muted)
+                if (flow.mapped) MetaChip("MAPPED", MyProxyColors.accent)
             }
-            Text(summary, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (flow.error != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(flow.error, color = MyProxyColors.danger, fontSize = 12.sp)
+            }
         }
-        PrimaryTabRow(selectedTabIndex = tab) {
-            Tab(selected = tab == 0, onClick = { onTabChange(0) }, text = { Text("Request") })
-            Tab(selected = tab == 1, onClick = { onTabChange(1) }, text = { Text("Response") })
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            DetailTab("Request", selected = tab == 0) { onTabChange(0) }
+            DetailTab("Response", selected = tab == 1) { onTabChange(1) }
         }
+        Spacer(Modifier.height(8.dp))
+        HorizontalDivider(color = MyProxyColors.line)
         if (tab == 0) {
-            MessagePane(
-                title = "Request headers",
-                headers = flow.requestHeaders,
-                body = flow.requestBody,
-                emptyBody = "No request body.",
-            )
+            MessagePane(flow.requestHeaders, flow.requestBody, "No request body.")
         } else {
-            MessagePane(
-                title = "Response headers",
-                headers = flow.responseHeaders,
-                body = flow.responseBody,
-                emptyBody = if (flow.status == null && flow.error == null) {
-                    "Waiting for the response."
-                } else if (flow.error != null && flow.status == null) {
-                    flow.error
-                } else {
-                    "No response body."
-                },
-            )
+            val empty = when {
+                flow.status == null && flow.error == null -> "Waiting for the response."
+                flow.error != null && flow.status == null -> flow.error
+                else -> "No response body."
+            }
+            MessagePane(flow.responseHeaders, flow.responseBody, empty)
         }
     }
 }
 
 @Composable
-private fun MessagePane(
-    title: String,
-    headers: List<Header>,
-    body: BodySnapshot,
-    emptyBody: String,
-) {
+private fun MetaChip(text: String, color: androidx.compose.ui.graphics.Color) {
+    Text(
+        text,
+        color = color,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Medium,
+        fontFamily = Mono,
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(MyProxyColors.panelRaised)
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+    )
+}
+
+@Composable
+private fun DetailTab(label: String, selected: Boolean, onClick: () -> Unit) {
+    Column(Modifier.clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 4.dp)) {
+        Text(
+            label,
+            color = if (selected) MyProxyColors.text else MyProxyColors.muted,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = 13.sp,
+        )
+        Spacer(Modifier.height(6.dp))
+        Box(
+            Modifier
+                .width(if (selected) 28.dp else 0.dp)
+                .height(2.dp)
+                .background(if (selected) MyProxyColors.accent else MyProxyColors.panel),
+        )
+    }
+}
+
+@Composable
+private fun MessagePane(headers: List<Header>, body: BodySnapshot, emptyBody: String) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(title, style = MaterialTheme.typography.titleSmall)
+        SectionTitle("HEADERS")
         if (headers.isEmpty()) {
-            Text("No headers.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("No headers.", color = MyProxyColors.muted, fontSize = 13.sp)
         } else {
-            headers.forEach { header ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        header.name,
-                        modifier = Modifier.weight(0.34f),
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        header.value,
-                        modifier = Modifier.weight(0.66f),
-                        fontFamily = FontFamily.Monospace,
-                    )
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MyProxyColors.bg),
+            ) {
+                headers.forEachIndexed { index, header ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            header.name,
+                            modifier = Modifier.width(150.dp),
+                            color = MyProxyColors.accent,
+                            fontFamily = Mono,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(header.value, color = MyProxyColors.text, fontFamily = Mono, fontSize = 12.sp)
+                    }
+                    if (index != headers.lastIndex) HorizontalDivider(color = MyProxyColors.line)
                 }
             }
         }
-        HorizontalDivider()
-        Text("Body", style = MaterialTheme.typography.titleSmall)
-        val rendered = if (body.kind == app.myproxy.model.BodyKind.Empty && headers.isEmpty() && emptyBody.isNotBlank()) {
-            emptyBody
-        } else if (body.kind == app.myproxy.model.BodyKind.Empty) {
-            emptyBody
-        } else {
-            BodyFormatter.display(body)
-        }
-        Text(rendered, fontFamily = FontFamily.Monospace)
+        SectionTitle("BODY")
+        val rendered = if (body.kind == BodyKind.Empty) emptyBody else BodyFormatter.display(body)
+        Text(
+            rendered,
+            color = if (body.kind == BodyKind.Empty) MyProxyColors.muted else MyProxyColors.text,
+            fontFamily = Mono,
+            fontSize = 12.sp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(MyProxyColors.bg)
+                .padding(12.dp),
+        )
     }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, color = MyProxyColors.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
+}
+
+private fun statusTone(flow: HttpFlowItem) = when {
+    flow.error != null -> MyProxyColors.danger
+    flow.status == null -> MyProxyColors.muted
+    flow.status in 200..299 -> MyProxyColors.ok
+    flow.status in 400..599 -> MyProxyColors.danger
+    else -> MyProxyColors.warn
 }

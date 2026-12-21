@@ -26,6 +26,20 @@ data class HttpFlowItem(
     val durationLabel: String
         get() = durationMs?.let { "${it} ms" } ?: "—"
 
+    val sizeLabel: String
+        get() = when {
+            responseBody.size <= 0L && requestBody.size <= 0L -> "—"
+            responseBody.size > 0L -> formatSize(responseBody.size)
+            else -> formatSize(requestBody.size)
+        }
+
+    val contentType: String
+        get() = responseHeaders.firstOrNull { it.name.equals("Content-Type", ignoreCase = true) }
+            ?.value
+            ?.substringBefore(';')
+            ?.trim()
+            .orEmpty()
+
     fun matches(query: String): Boolean {
         if (query.isBlank()) return true
         val needle = query.trim().lowercase()
@@ -36,4 +50,10 @@ data class HttpFlowItem(
             statusLabel.lowercase().contains(needle) ||
             (error?.lowercase()?.contains(needle) == true)
     }
+}
+
+private fun formatSize(bytes: Long): String = when {
+    bytes < 1024 -> "$bytes B"
+    bytes < 1024 * 1024 -> "${bytes / 1024} KB"
+    else -> "${"%.1f".format(bytes / (1024.0 * 1024.0))} MB"
 }

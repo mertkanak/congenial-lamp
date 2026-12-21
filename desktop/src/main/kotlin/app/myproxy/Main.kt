@@ -42,7 +42,7 @@ fun main() = application {
             exitApplication()
         },
         title = "MyProxy",
-        state = rememberWindowState(width = 1180.dp, height = 760.dp),
+        state = rememberWindowState(width = 1360.dp, height = 860.dp),
     ) {
         var screen by remember { mutableStateOf(Screen.Traffic) }
         val trafficState by traffic.uiState.collectAsState()
