@@ -15,10 +15,6 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
@@ -29,7 +25,12 @@ import app.myproxy.model.Header
 import app.myproxy.model.HttpFlowItem
 
 @Composable
-fun DetailPanel(flow: HttpFlowItem?, modifier: Modifier = Modifier) {
+fun DetailPanel(
+    flow: HttpFlowItem?,
+    tab: Int,
+    onTabChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     if (flow == null) {
         Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
             Text(
@@ -40,7 +41,6 @@ fun DetailPanel(flow: HttpFlowItem?, modifier: Modifier = Modifier) {
         return
     }
 
-    var tab by remember(flow.id) { mutableIntStateOf(0) }
     Column(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(
@@ -58,8 +58,8 @@ fun DetailPanel(flow: HttpFlowItem?, modifier: Modifier = Modifier) {
             Text(summary, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         PrimaryTabRow(selectedTabIndex = tab) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Request") })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Response") })
+            Tab(selected = tab == 0, onClick = { onTabChange(0) }, text = { Text("Request") })
+            Tab(selected = tab == 1, onClick = { onTabChange(1) }, text = { Text("Response") })
         }
         if (tab == 0) {
             MessagePane(

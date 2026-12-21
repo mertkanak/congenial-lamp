@@ -42,6 +42,7 @@ fun TrafficScreen(
     onSelect: (String) -> Unit,
     onOpenMapLocal: () -> Unit,
     onMapLocal: (String) -> Unit,
+    onDetailTab: (Int) -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         TopBar(state, onFilterChange, onClear, onOpenMapLocal)
@@ -58,6 +59,8 @@ fun TrafficScreen(
             VerticalDivider()
             DetailPanel(
                 flow = state.selected,
+                tab = state.detailTab,
+                onTabChange = onDetailTab,
                 modifier = Modifier.weight(0.54f).fillMaxHeight(),
             )
         }
@@ -185,7 +188,7 @@ private fun FlowRow(flow: HttpFlowItem, selected: Boolean, onSelect: (String) ->
                 flow.path.ifBlank { "—" },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onBackground,
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
             )

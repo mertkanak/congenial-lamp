@@ -9,6 +9,7 @@ data class TrafficUiState(
     val flows: List<HttpFlowItem> = emptyList(),
     val visibleFlows: List<HttpFlowItem> = emptyList(),
     val selectedId: String? = null,
+    val detailTab: Int = 0,
 ) {
     val selected: HttpFlowItem?
         get() = flows.firstOrNull { it.id == selectedId }

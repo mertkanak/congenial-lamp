@@ -54,6 +54,7 @@ fun main() = application {
                         mapLocal.reload()
                         screen = Screen.MapLocal
                     },
+                    onDetailTab = traffic::onDetailTab,
                     onMapLocal = { id ->
                         val flow = trafficState.flows.firstOrNull { it.id == id }
                         if (flow != null && mapLocal.createFromFlow(flow) != null) {
