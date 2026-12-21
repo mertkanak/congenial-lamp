@@ -91,3 +91,4 @@ Do not commit the mitmproxy CA private key, captured traffic, tokens, or persona
 MyProxy is released under the [MIT License](LICENSE).
 
 This project uses mitmproxy, which is maintained by the mitmproxy project and licensed separately. See [https://mitmproxy.org/](https://mitmproxy.org/) and the mitmproxy license for that dependency. mitmproxy is installed by the user and is not vendored here.
+# congenial-lamp
