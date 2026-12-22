@@ -22,7 +22,7 @@ class TrafficStateHolder(
 ) {
     private val filter = MutableStateFlow("")
     private val selectedId = MutableStateFlow<String?>(null)
-    private val detailTab = MutableStateFlow(0)
+    private val detailTab = MutableStateFlow(RESPONSE_TAB)
     private val selectedHost = MutableStateFlow<String?>(null)
     private val pinnedHosts = MutableStateFlow(pinnedHostStore.load())
     private val domainQuery = MutableStateFlow("")
@@ -88,11 +88,9 @@ class TrafficStateHolder(
     fun onClear() {
         repository.clear()
         selectedId.value = null
-        detailTab.value = 0
     }
 
     fun onSelect(id: String) {
-        if (selectedId.value != id) detailTab.value = 0
         selectedId.value = id
     }
 

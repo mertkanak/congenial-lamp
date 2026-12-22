@@ -19,12 +19,14 @@ data class ProxyRuntimeStatus(
 class ProxyRuntime(
     private val proxyPort: Int = 8080,
     private val bridgePort: Int = 9999,
+    private val certificateTrusted: () -> Boolean = { true },
 ) {
     private val _status = MutableStateFlow(ProxyRuntimeStatus("Starting proxy…"))
     val status: StateFlow<ProxyRuntimeStatus> = _status.asStateFlow()
 
     private var process: Process? = null
     private var macProxy: MacSystemProxy? = null
+    private var stopped = false
 
     fun start() {
         try {
@@ -32,23 +34,32 @@ class ProxyRuntime(
                 startMitmdump()
                 waitForPort(bridgePort, 20_000)
             }
-            if (isMac()) {
-                macProxy = MacSystemProxy.enable(proxyPort)
+            // Sending browsers through an untrusted CA makes every HTTPS site show a warning.
+            if (isMac() && certificateTrusted()) {
+                enableSystemProxy()
+            } else {
+                val paused = if (isMac()) ". Mac capture is paused until the certificate is trusted" else ""
+                _status.value = ProxyRuntimeStatus("Proxy listening on port $proxyPort$paused", ready = true)
             }
-            _status.value = ProxyRuntimeStatus(
-                message = if (isMac()) {
-                    "Capturing this Mac on port $proxyPort"
-                } else {
-                    "Proxy listening on port $proxyPort"
-                },
-                ready = true,
-            )
         } catch (error: Exception) {
             _status.value = ProxyRuntimeStatus(error.message ?: "Could not start the proxy")
         }
     }
 
+    @Synchronized
+    fun enableSystemProxy() {
+        if (!isMac() || macProxy != null || stopped) return
+        _status.value = try {
+            macProxy = MacSystemProxy.enable(proxyPort)
+            ProxyRuntimeStatus("Capturing this Mac on port $proxyPort", ready = true)
+        } catch (error: Exception) {
+            ProxyRuntimeStatus("Could not set the Mac proxy: ${error.message}", ready = true)
+        }
+    }
+
+    @Synchronized
     fun stop() {
+        stopped = true
         macProxy?.restore()
         macProxy = null
         process?.destroy()
@@ -70,11 +81,9 @@ class ProxyRuntime(
             "-s",
             script.toString(),
             "--listen-host",
-            "0.0.0.0",
+            "127.0.0.1",
             "--listen-port",
             proxyPort.toString(),
-            "--set",
-            "block_global=false",
             "--set",
             "flow_detail=0",
         )

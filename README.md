@@ -50,11 +50,22 @@ Windows:
 start.bat
 ```
 
-The desktop app starts `mitmdump` itself, listens on port 8080, and connects the UI to `127.0.0.1:9999`. On macOS it also turns on the system HTTP and HTTPS proxy while the window is open, then restores the previous proxy settings when you quit.
+The desktop app starts `mitmdump` itself, listens on port 8080, and connects the UI to `127.0.0.1:9999`. On macOS it also turns on the system HTTP and HTTPS proxy while the window is open, once its certificate is trusted, then restores the previous proxy settings when you quit.
 
-HTTPS pages need the mitmproxy CA trusted once. With MyProxy open, visit [http://mitm.it](http://mitm.it) and trust the certificate.
+HTTPS pages need the mitmproxy CA trusted once. On macOS and Windows, click **Trust certificate** in MyProxy and confirm the system prompt, then restart open browsers. On Linux, trust `~/.mitmproxy/mitmproxy-ca-cert.pem` yourself.
 
-Android emulator proxy: `10.0.2.2:8080`. Phone setup is in [docs/android-setup.md](docs/android-setup.md).
+To stop trusting it, delete the `mitmproxy` certificate in Keychain Access (macOS) or `certmgr.msc` (Windows).
+
+### Android Studio emulator
+
+1. Start the emulator. Use a **Google APIs** system image; **Google Play** images block system certificates.
+2. In MyProxy, open **HTTPS & Android** and click **Connect**.
+
+MyProxy finds `adb` in the Android SDK, adds the CA to the emulator's system store, and sets its proxy to `10.0.2.2:8080`. Apps need no network security config. The CA is gone after an emulator reboot, so click **Connect** again. **Disconnect**, or closing MyProxy, restores the emulator's proxy. Apps with certificate pinning still refuse the connection.
+
+If MyProxy was killed and the emulator has no network, open MyProxy and click **Disconnect**.
+
+Phone setup is in [docs/android-setup.md](docs/android-setup.md).
 
 A quick local check, with a site already listening on port 8765:
 

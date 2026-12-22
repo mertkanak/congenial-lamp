@@ -9,7 +9,7 @@ data class TrafficUiState(
     val flows: List<HttpFlowItem> = emptyList(),
     val visibleFlows: List<HttpFlowItem> = emptyList(),
     val selectedId: String? = null,
-    val detailTab: Int = 0,
+    val detailTab: Int = RESPONSE_TAB,
     val proxyMessage: String = "Starting proxy…",
     val selectedHost: String? = null,
     val pinnedHosts: List<String> = emptyList(),

@@ -1,10 +1,12 @@
 # Android cihazdan trafik yakalama
 
+Emulator için bu sayfaya gerek yok: MyProxy'de **HTTPS & Android** ekranını açıp **Connect** de.
+
 Bu adımlar MyProxy ile bir Android cihazın HTTP ve HTTPS trafiğini görmek içindir. Cihaz ile bilgisayar aynı Wi-Fi ağında olmalı.
 
 ## 1. Proxy'yi LAN'a aç
 
-mitmproxy varsayılan olarak yalnızca bu bilgisayardan gelen bağlantıları kabul eder. Telefonun bağlanabilmesi için:
+MyProxy yalnızca bu bilgisayardan gelen bağlantıları kabul eder. Fiziksel telefon için önce MyProxy'yi kapat, proxy'yi aşağıdaki komutla başlat, sonra MyProxy'yi aç; çalışan proxy'ye bağlanır. Aynı ağdaki herkes bu proxy'yi kullanabilir, bu yüzden yalnızca güvendiğin ağda çalıştır ve işin bitince durdur:
 
 ```bash
 mitmdump -s bridge/bridge.py --listen-host 0.0.0.0 --listen-port 8080 --set block_global=false
