@@ -46,6 +46,7 @@ fun TrafficScreen(
     onClear: () -> Unit,
     onSelect: (String) -> Unit,
     onOpenMapLocal: () -> Unit,
+    onOpenSetup: () -> Unit,
     onMapLocal: (String) -> Unit,
     onDetailTab: (Int) -> Unit,
     onSelectHost: (String?) -> Unit,
@@ -53,7 +54,7 @@ fun TrafficScreen(
     onDomainQueryChange: (String) -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(MyProxyColors.bg)) {
-        Toolbar(state, onFilterChange, onClear, onOpenMapLocal)
+        Toolbar(state, onFilterChange, onClear, onOpenMapLocal, onOpenSetup)
         HorizontalDivider(color = MyProxyColors.line)
         Row(Modifier.weight(1f).fillMaxWidth()) {
             DomainSidebar(
@@ -97,6 +98,7 @@ private fun Toolbar(
     onFilterChange: (String) -> Unit,
     onClear: () -> Unit,
     onOpenMapLocal: () -> Unit,
+    onOpenSetup: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().background(MyProxyColors.panel).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -110,6 +112,7 @@ private fun Toolbar(
             onValueChange = onFilterChange,
             modifier = Modifier.weight(1f),
         )
+        ToolbarButton("HTTPS & Android", onOpenSetup)
         ToolbarButton("Map Local", onOpenMapLocal)
         ToolbarButton("Clear", onClear, emphasis = true)
     }
@@ -474,7 +477,7 @@ private fun emptyTitle(state: TrafficUiState): String = when {
 
 private fun emptyHint(state: TrafficUiState): String = when {
     state.flows.isEmpty() && state.connection != ConnectionState.Connected -> state.proxyMessage
-    state.flows.isEmpty() -> "Open Safari, or point the Android emulator at 10.0.2.2:8080."
+    state.flows.isEmpty() -> "Open a browser, or connect an emulator from HTTPS & Android."
     state.selectedHost != null -> "Choose All Requests to see the rest of the capture."
     else -> "Try a shorter host, path, or status."
 }
