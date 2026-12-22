@@ -81,11 +81,9 @@ class ProxyRuntime(
             "-s",
             script.toString(),
             "--listen-host",
-            "0.0.0.0",
+            "127.0.0.1",
             "--listen-port",
             proxyPort.toString(),
-            "--set",
-            "block_global=false",
             "--set",
             "flow_detail=0",
         )

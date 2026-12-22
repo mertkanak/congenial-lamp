@@ -18,6 +18,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +42,16 @@ fun MapLocalScreen(
     onSaveDraft: () -> Unit,
     onCancelEdit: () -> Unit,
 ) {
+    var deleting by remember { mutableStateOf<MapLocalRule?>(null) }
+    deleting?.let { rule ->
+        ConfirmDialog(
+            title = "Delete rule?",
+            message = "Requests to ${rule.urlPattern} will reach the real server again.",
+            confirmLabel = "Delete",
+            onConfirm = { onDelete(rule.id) },
+            onDismiss = { deleting = null },
+        )
+    }
     Column(Modifier.fillMaxSize().background(MyProxyColors.bg)) {
         Row(
             Modifier.fillMaxWidth().background(MyProxyColors.panel).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -60,14 +74,22 @@ fun MapLocalScreen(
             val draft = state.draft
             when {
                 draft != null -> RuleEditor(draft, onDraftChange, onSaveDraft, onCancelEdit)
-                state.rules.isEmpty() -> Text(
-                    "No rules yet. Add one, or right-click a request and choose Map Local.",
-                    color = MyProxyColors.muted,
-                    fontSize = 13.sp,
-                )
+                state.rules.isEmpty() -> Column(
+                    Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text("No rules yet", color = MyProxyColors.text, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                    Text(
+                        "Create one here, or right-click a request and choose Map Local.",
+                        color = MyProxyColors.muted,
+                        fontSize = 13.sp,
+                    )
+                    SmallAction("Create rule", emphasis = true, onClick = onAdd)
+                }
                 else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(state.rules, key = { it.id }) { rule ->
-                        RuleCard(rule, onEdit, onToggle, onDelete)
+                        RuleCard(rule, onEdit, onToggle, onDelete = { deleting = rule })
                     }
                 }
             }
@@ -80,7 +102,7 @@ private fun RuleCard(
     rule: MapLocalRule,
     onEdit: (MapLocalRule) -> Unit,
     onToggle: (String, Boolean) -> Unit,
-    onDelete: (String) -> Unit,
+    onDelete: () -> Unit,
 ) {
     Row(
         Modifier
@@ -106,7 +128,7 @@ private fun RuleCard(
             )
         }
         SmallAction("Edit") { onEdit(rule) }
-        SmallAction("Delete") { onDelete(rule.id) }
+        SmallAction("Delete", onClick = onDelete)
     }
 }
 

@@ -26,11 +26,17 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.myproxy.model.ConnectionState
 import app.myproxy.model.HttpFlowItem
+import app.myproxy.model.toCurl
 
 @Composable
 fun TrafficScreen(
@@ -53,8 +60,18 @@ fun TrafficScreen(
     onTogglePin: (String) -> Unit,
     onDomainQueryChange: (String) -> Unit,
 ) {
+    var confirmClear by remember { mutableStateOf(false) }
+    if (confirmClear) {
+        ConfirmDialog(
+            title = "Clear traffic?",
+            message = "This removes all ${state.flows.size} captured requests. It cannot be undone.",
+            confirmLabel = "Clear",
+            onConfirm = onClear,
+            onDismiss = { confirmClear = false },
+        )
+    }
     Column(Modifier.fillMaxSize().background(MyProxyColors.bg)) {
-        Toolbar(state, onFilterChange, onClear, onOpenMapLocal, onOpenSetup)
+        Toolbar(state, onFilterChange, { if (state.flows.isNotEmpty()) confirmClear = true }, onOpenMapLocal, onOpenSetup)
         HorizontalDivider(color = MyProxyColors.line)
         Row(Modifier.weight(1f).fillMaxWidth()) {
             DomainSidebar(
@@ -76,14 +93,14 @@ fun TrafficScreen(
                     onMapLocal = onMapLocal,
                     onSelectHost = onSelectHost,
                     onTogglePin = onTogglePin,
-                    modifier = Modifier.weight(0.34f).fillMaxWidth(),
+                    modifier = Modifier.weight(0.45f).fillMaxWidth(),
                 )
                 HorizontalDivider(color = MyProxyColors.line)
                 DetailPanel(
                     flow = state.selected,
                     tab = state.detailTab,
                     onTabChange = onDetailTab,
-                    modifier = Modifier.weight(0.66f).fillMaxWidth(),
+                    modifier = Modifier.weight(0.55f).fillMaxWidth(),
                 )
             }
         }
@@ -333,6 +350,7 @@ private fun FlowTable(
     onTogglePin: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val clipboard = LocalClipboardManager.current
     Column(modifier.background(MyProxyColors.bg)) {
         Row(
             Modifier.fillMaxWidth().background(MyProxyColors.panel).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -361,6 +379,8 @@ private fun FlowTable(
                     ContextMenuArea(
                         items = {
                             buildList {
+                                add(ContextMenuItem("Copy URL") { clipboard.setText(AnnotatedString(flow.url)) })
+                                add(ContextMenuItem("Copy as cURL") { clipboard.setText(AnnotatedString(flow.toCurl())) })
                                 add(
                                     ContextMenuItem("Map Local") {
                                         onSelect(flow.id)
